@@ -8,7 +8,8 @@ pipeline {
 
     environment {
         DOCKERHUB_USER = 'azizj11'
-        BACKEND_IMAGE  = 'azizjdidi-4ssa16-appgestiondesprojets'
+        IMAGE_NAME     = 'backend-app'
+        PROJECT_IMAGE  = 'azizjdidi-4ssa16-appgestiondesprojets'
         SONAR_URL      = 'http://localhost:9000'
         MAVEN_OPTS     = '-Djava.net.preferIPv4Stack=true'
     }
@@ -20,7 +21,7 @@ pipeline {
             }
         }
 
-        stage('Maven Build') {
+        stage('Build & Test Maven') {
             steps {
                 dir('backend') {
                     sh 'mvn -B clean package -DskipTests'
@@ -43,31 +44,70 @@ pipeline {
             }
         }
 
-        stage('Docker Build & Push') {
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build -t ${IMAGE_NAME}:latest -t ${DOCKERHUB_USER}/${IMAGE_NAME}:latest -t ${DOCKERHUB_USER}/${PROJECT_IMAGE}:latest ./backend
+                '''
+            }
+        }
+
+        stage('Docker Push') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
                     sh '''
                         echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-                        docker build -t ${DOCKERHUB_USER}/${BACKEND_IMAGE}:latest ./backend
-                        docker push ${DOCKERHUB_USER}/${BACKEND_IMAGE}:latest
+                        docker push ${DOCKERHUB_USER}/${IMAGE_NAME}:latest
+                        docker push ${DOCKERHUB_USER}/${PROJECT_IMAGE}:latest
                     '''
                 }
             }
         }
 
-        stage('Deploy Backend') {
+        stage('Déploiement MySQL') {
             steps {
                 sh '''
-                    docker rm -f devops-backend || true
+                    docker network create devops-stack_default 2>/dev/null || true
+                    if ! docker ps --format '{{.Names}}' | grep -q '^mysql$'; then
+                        docker rm -f mysql devops-mysql 2>/dev/null || true
+                        docker run -d \
+                          --name mysql \
+                          --network devops-stack_default \
+                          --restart unless-stopped \
+                          -e MYSQL_ROOT_PASSWORD=root \
+                          -e MYSQL_DATABASE=test_db \
+                          -p 3307:3306 \
+                          mysql:8.0
+                        sleep 15
+                    fi
+                '''
+            }
+        }
+
+        stage('Déploiement backend-app') {
+            steps {
+                sh '''
+                    docker rm -f backend-app devops-backend 2>/dev/null || true
+                    docker pull ${DOCKERHUB_USER}/${IMAGE_NAME}:latest
                     docker run -d \
-                      --name devops-backend \
+                      --name backend-app \
                       --network devops-stack_default \
                       --restart unless-stopped \
                       -p 8081:8081 \
-                      -e SPRING_DATASOURCE_URL="jdbc:mysql://devops-mysql:3306/test_db?createDatabaseIfNotExist=true" \
+                      -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true" \
                       -e SPRING_DATASOURCE_USERNAME=root \
                       -e SPRING_DATASOURCE_PASSWORD=root \
-                      ${DOCKERHUB_USER}/${BACKEND_IMAGE}:latest
+                      ${DOCKERHUB_USER}/${IMAGE_NAME}:latest
+                '''
+            }
+        }
+
+        stage('Vérification avec logs') {
+            steps {
+                sh '''
+                    sleep 10
+                    docker ps
+                    docker logs backend-app
                 '''
             }
         }
