@@ -1,6 +1,7 @@
 package tn.esprit.backend.service.impl;
 
 import lombok.AllArgsConstructor;
+import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import tn.esprit.backend.entity.Entreprise;
 import tn.esprit.backend.entity.Equipe;
@@ -52,16 +53,20 @@ public class EquipeServiceImpl implements IEquipeService {
 
     @Override
     public Equipe assignEquipeToEntreprise(Long equipeId, Long entrepriseId) {
-        Equipe equipe = equipeRepository.findById(equipeId).orElse(null);
-        Entreprise entreprise = entrepriseRepository.findById(entrepriseId).orElse(null);
+        Equipe equipe = equipeRepository.findById(equipeId)
+                .orElseThrow(() -> new EntityNotFoundException("Equipe not found: " + equipeId));
+        Entreprise entreprise = entrepriseRepository.findById(entrepriseId)
+                .orElseThrow(() -> new EntityNotFoundException("Entreprise not found: " + entrepriseId));
         equipe.setEntreprise(entreprise);
         return equipeRepository.save(equipe);
     }
 
     @Override
     public Equipe assignEquipeToProjet(Long equipeId, Long projetId) {
-        Equipe equipe = equipeRepository.findById(equipeId).orElse(null);
-        Projet projet = projetRepository.findById(projetId).orElse(null);
+        Equipe equipe = equipeRepository.findById(equipeId)
+                .orElseThrow(() -> new EntityNotFoundException("Equipe not found: " + equipeId));
+        Projet projet = projetRepository.findById(projetId)
+                .orElseThrow(() -> new EntityNotFoundException("Projet not found: " + projetId));
         equipe.getProjets().add(projet);
         return equipeRepository.save(equipe);
     }

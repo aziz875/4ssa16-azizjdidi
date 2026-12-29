@@ -1,6 +1,7 @@
 package tn.esprit.backend.service.impl;
 
 import lombok.AllArgsConstructor;
+import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import tn.esprit.backend.entity.Projet;
 import tn.esprit.backend.entity.ProjetDetaille;
@@ -49,8 +50,10 @@ public class ProjetDetailleServiceImpl implements IProjetDetailleService {
 
     @Override
     public ProjetDetaille assignProjetDetailleToProjet(Long projetDetailleId, Long projetId) {
-        ProjetDetaille projetDetaille = projetDetailleRepository.findById(projetDetailleId).orElse(null);
-        Projet projet = projetRepository.findById(projetId).orElse(null);
+        ProjetDetaille projetDetaille = projetDetailleRepository.findById(projetDetailleId)
+                .orElseThrow(() -> new EntityNotFoundException("Projet detaille not found: " + projetDetailleId));
+        Projet projet = projetRepository.findById(projetId)
+                .orElseThrow(() -> new EntityNotFoundException("Projet not found: " + projetId));
         projetDetaille.setProjet(projet);
         return projetDetailleRepository.save(projetDetaille);
     }
